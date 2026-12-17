@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carlos AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#050b18;color:white;
+ font-family:Arial,sans-serif;
+ min-height:100vh;text-align:center;
+}
+header{padding:22px;color:#36cfff;font-size:27px;
+ font-weight:bold;letter-spacing:4px}
+.avatar{
+ width:190px;height:190px;margin:35px auto 15px;
+ border-radius:50%;border:3px solid #08bfff;
+ box-shadow:0 0 20px #00bfff,0 0 55px #007bff;
+ display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(circle,#123b65,#050b18 72%);
+ font-size:90px;
+}
+h2{color:#35caff;margin:15px}
+#status{color:#8daec5;font-size:14px}
+#chat{
+ margin:25px auto;padding:12px;
+ width:92%;max-width:500px;height:240px;
+ overflow-y:auto;text-align:left;
+ border:1px solid #12628b;border-radius:15px;
+ background:#081526;
+}
+.msg{padding:11px;margin:9px 0;border-radius:12px;
+ background:#102d48;overflow-wrap:anywhere}
+.me{background:#064d71;text-align:right}
+.controls{display:flex;gap:8px;padding:12px;
+ max-width:500px;margin:auto}
+input{
+ flex:1;min-width:0;padding:15px;border-radius:25px;
+ border:1px solid #168ac0;background:#102239;color:white;
+ font-size:16px;
+}
+button{
+ border:0;border-radius:25px;padding:13px 17px;
+ background:#087fc0;color:white;font-size:17px;
+}
+button:active{background:#00baff}
+#mic{font-size:25px}
+footer{color:#63849b;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>CARLOS AI</header>
+
+<div class="avatar">🤖</div>
+<h2>BEN CARLOS</h2>
+<p id="status">Türkçe sesli asistan</p>
+
+<div id="chat">
+ <div class="msg">Merhaba! Ben Carlos. Seninle konuşmaya hazırım.</div>
+</div>
+
+<div class="controls">
+<input id="message" placeholder="Carlos'a bir şey sor...">
+<button onclick="send()">➤</button>
+</div>
+
+<div class="controls">
+<button id="mic" onclick="listen()">🎙️</button>
+<button onclick="speak('Merhaba, ben Carlos. Seni dinliyorum.')">🔊 Sesimi Duy</button>
+</div>
+
+<footer>CARLOS AI • Kişisel Asistan</footer>
+
+<script>
+const chat=document.getElementById("chat");
+const statusText=document.getElementById("status");
+
+function addMessage(text,who){
+ const div=document.createElement("div");
+ div.className="msg "+who;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function speak(text){
+ const speech=new SpeechSynthesisUtterance(text);
+ speech.lang="tr-TR";
+ speech.rate=0.95;
+ speech.pitch=0.85;
+ speechSynthesis.cancel();
+ speechSynthesis.speak(speech);
+}
+
+function send(){
+ const input=document.getElementById("message");
+ const text=input.value.trim();
+ if(!text)return;
+ addMessage(text,"me");
+ input.value="";
+ const reply="Mesajını aldım. Yapay zekâ bağlantım henüz kurulmadı. Bağlantı tamamlandığında sana akıllı cevaplar verebileceğim.";
+ addMessage(reply,"");
+ speak(reply);
+}
+
+function listen(){
+ const Recognition=window.SpeechRecognition||
+ window.webkitSpeechRecognition;
+ if(!Recognition){
+ statusText.textContent="Ses tanıma bu tarayıcıda desteklenmiyor.";
+ return;
+ }
+ const recognition=new Recognition();
+ recognition.lang="tr-TR";
+ recognition.onstart=()=>statusText.textContent="Seni dinliyorum...";
+ recognition.onresult=(event)=>{
+ document.getElementById("message").value=
+ event.results[0][0].transcript;
+ statusText.textContent="Konuşman algılandı.";
+ };
+ recognition.onerror=()=>statusText.textContent="Mikrofon kullanılamadı.";
+ recognition.onend=()=>statusText.textContent="Carlos hazır.";
+ recognition.start();
+}
+</script>
+</body>
+</html>
