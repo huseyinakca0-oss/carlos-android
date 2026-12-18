@@ -85,14 +85,26 @@ function addMessage(text,who){
  chat.scrollTop=chat.scrollHeight;
 }
 
+
 function speak(text){
  const speech=new SpeechSynthesisUtterance(text);
  speech.lang="tr-TR";
- speech.rate=0.95;
- speech.pitch=0.85;
+
+ const voices = speechSynthesis.getVoices();
+ const maleVoice = voices.find(v =>
+   v.lang.startsWith("tr") &&
+   /male|erkek/i.test(v.name)
+ );
+
+ if(maleVoice) speech.voice = maleVoice;
+
+ speech.rate=0.90;
+ speech.pitch=0.65;
+
  speechSynthesis.cancel();
  speechSynthesis.speak(speech);
 }
+
 
 function send(){
  const input=document.getElementById("message");
