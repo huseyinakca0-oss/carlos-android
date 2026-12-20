@@ -9,53 +9,50 @@
 *{box-sizing:border-box}
 body{
  margin:0;background:#050b18;color:white;
- font-family:Arial,sans-serif;
- min-height:100vh;text-align:center;
+ font-family:Arial,sans-serif;min-height:100vh;text-align:center
 }
 header{padding:22px;color:#36cfff;font-size:27px;
  font-weight:bold;letter-spacing:4px}
 .avatar{
- width:190px;height:190px;margin:35px auto 15px;
+ width:190px;height:190px;margin:25px auto 15px;
  border-radius:50%;border:3px solid #08bfff;
  box-shadow:0 0 20px #00bfff,0 0 55px #007bff;
  display:flex;align-items:center;justify-content:center;
  background:radial-gradient(circle,#123b65,#050b18 72%);
- font-size:90px;
+ font-size:90px
 }
 h2{color:#35caff;margin:15px}
 #status{color:#8daec5;font-size:14px}
 #chat{
- margin:25px auto;padding:12px;
- width:92%;max-width:500px;height:240px;
- overflow-y:auto;text-align:left;
+ margin:20px auto;padding:12px;width:92%;max-width:500px;
+ height:300px;overflow-y:auto;text-align:left;
  border:1px solid #12628b;border-radius:15px;
- background:#081526;
+ background:#081526
 }
 .msg{padding:11px;margin:9px 0;border-radius:12px;
- background:#102d48;overflow-wrap:anywhere}
+ background:#102d48;overflow-wrap:anywhere;line-height:1.5}
 .me{background:#064d71;text-align:right}
-.controls{display:flex;gap:8px;padding:12px;
+.controls{display:flex;gap:8px;padding:10px;
  max-width:500px;margin:auto}
 input{
  flex:1;min-width:0;padding:15px;border-radius:25px;
  border:1px solid #168ac0;background:#102239;color:white;
- font-size:16px;
+ font-size:16px
 }
 button{
  border:0;border-radius:25px;padding:13px 17px;
- background:#087fc0;color:white;font-size:17px;
+ background:#087fc0;color:white;font-size:17px
 }
 button:active{background:#00baff}
-#mic{font-size:25px}
 footer{color:#63849b;font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-<header>CARLOS AI</header>
 
+<header>CARLOS AI</header>
 <div class="avatar">🤖</div>
 <h2>BEN CARLOS</h2>
-<p id="status">Türkçe sesli asistan</p>
+<p id="status">Türkçe yapay zekâ asistanın</p>
 
 <div id="chat">
  <div class="msg">Merhaba! Ben Carlos. Seninle konuşmaya hazırım.</div>
@@ -63,19 +60,26 @@ footer{color:#63849b;font-size:12px;padding:20px}
 
 <div class="controls">
 <input id="message" placeholder="Carlos'a bir şey sor...">
-<button onclick="send()">➤</button>
+<button id="sendButton" onclick="send()">➤</button>
 </div>
 
 <div class="controls">
-<button id="mic" onclick="listen()">🎙️</button>
+<button onclick="listen()">🎙️ Konuş</button>
 <button onclick="speak('Merhaba, ben Carlos. Seni dinliyorum.')">🔊 Sesimi Duy</button>
+<button onclick="clearChat()">🗑️</button>
 </div>
 
 <footer>CARLOS AI • Kişisel Asistan</footer>
 
 <script>
+const API_URL =
+"https://carlos-ai.huseyinakca0.workers.dev";
+
 const chat=document.getElementById("chat");
 const statusText=document.getElementById("status");
+const input=document.getElementById("message");
+
+let history=[];
 
 function addMessage(text,who){
  const div=document.createElement("div");
@@ -85,57 +89,116 @@ function addMessage(text,who){
  chat.scrollTop=chat.scrollHeight;
 }
 
-
 function speak(text){
+ if(!("speechSynthesis" in window))return;
  const speech=new SpeechSynthesisUtterance(text);
  speech.lang="tr-TR";
-
- const voices = speechSynthesis.getVoices();
- const maleVoice = voices.find(v =>
-   v.lang.startsWith("tr") &&
-   /male|erkek/i.test(v.name)
- );
-
- if(maleVoice) speech.voice = maleVoice;
-
- speech.rate=0.90;
- speech.pitch=0.65;
-
+ speech.rate=0.92;
+ speech.pitch=0.80;
  speechSynthesis.cancel();
  speechSynthesis.speak(speech);
 }
 
-
-function send(){
- const input=document.getElementById("message");
+async function send(){
  const text=input.value.trim();
  if(!text)return;
+
  addMessage(text,"me");
  input.value="";
- const reply="Mesajını aldım. Yapay zekâ bağlantım henüz kurulmadı. Bağlantı tamamlandığında sana akıllı cevaplar verebileceğim.";
- addMessage(reply,"");
- speak(reply);
+ statusText.textContent="Carlos düşünüyor...";
+
+ const button=document.getElementById("sendButton");
+ button.disabled=true;
+
+ history.push({role:"user",content:text});
+
+ try{
+   const response=await fetch(API_URL,{
+     method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({
+       messages:[
+         {
+           role:"system",
+           content:"Sen Carlos adında, Türkçe konuşan, samimi, zeki ve yardımcı bir kişisel sesli asistansın. Her zaman Türkçe cevap ver. Kullanıcıya doğal, anlaşılır ve saygılı şekilde yardımcı ol. Önceki mesajları dikkate al."
+         },
+         ...history
+       ]
+     })
+   });
+
+   const data=await response.json();
+
+   if(!response.ok){
+     throw new Error(data.error || "Sunucu hatası: "+response.status);
+   }
+
+   const reply=data.reply;
+   if(!reply)throw new Error("Carlos cevap üretemedi.");
+
+   history.push({role:"assistant",content:reply});
+   addMessage(reply,"");
+   speak(reply);
+   statusText.textContent="Carlos hazır. Seni dinliyorum.";
+
+ }catch(error){
+   history.pop();
+   addMessage("Bağlantı hatası: "+error.message,"");
+   statusText.textContent="Bağlantı kontrol edilmeli.";
+ }finally{
+   button.disabled=false;
+ }
 }
 
 function listen(){
  const Recognition=window.SpeechRecognition||
  window.webkitSpeechRecognition;
+
  if(!Recognition){
- statusText.textContent="Ses tanıma bu tarayıcıda desteklenmiyor.";
- return;
+   statusText.textContent="Ses tanıma desteklenmiyor.";
+   return;
  }
+
  const recognition=new Recognition();
  recognition.lang="tr-TR";
- recognition.onstart=()=>statusText.textContent="Seni dinliyorum...";
- recognition.onresult=(event)=>{
- document.getElementById("message").value=
- event.results[0][0].transcript;
- statusText.textContent="Konuşman algılandı.";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+
+ recognition.onstart=()=>{
+   statusText.textContent="Seni dinliyorum...";
  };
- recognition.onerror=()=>statusText.textContent="Mikrofon kullanılamadı.";
- recognition.onend=()=>statusText.textContent="Carlos hazır.";
+
+ recognition.onresult=(event)=>{
+   input.value=event.results[0][0].transcript;
+   statusText.textContent="Konuşman algılandı.";
+   send();
+ };
+
+ recognition.onerror=()=>{
+   statusText.textContent="Mikrofon kullanılamadı.";
+ };
+
+ recognition.onend=()=>{
+   if(statusText.textContent==="Seni dinliyorum..."){
+     statusText.textContent="Carlos hazır.";
+   }
+ };
+
  recognition.start();
 }
+
+function clearChat(){
+ history=[];
+ chat.innerHTML="";
+ addMessage("Konuşma temizlendi. Sana nasıl yardımcı olabilirim?","");
+ speechSynthesis.cancel();
+ statusText.textContent="Carlos hazır.";
+}
+
+input.addEventListener("keydown",function(event){
+ if(event.key==="Enter")send();
+});
 </script>
+
 </body>
 </html>
