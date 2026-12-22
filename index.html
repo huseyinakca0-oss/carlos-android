@@ -44,6 +44,7 @@ button{
  background:#087fc0;color:white;font-size:17px
 }
 button:active{background:#00baff}
+button:disabled{opacity:.5}
 footer{color:#63849b;font-size:12px;padding:20px}
 </style>
 </head>
@@ -72,12 +73,12 @@ footer{color:#63849b;font-size:12px;padding:20px}
 <footer>CARLOS AI • Kişisel Asistan</footer>
 
 <script>
-const API_URL =
-"https://carlos-ai.huseyinakca0.workers.dev";
+const API_URL="https://carlos-ai.huseyinakca0.workers.dev";
 
 const chat=document.getElementById("chat");
 const statusText=document.getElementById("status");
 const input=document.getElementById("message");
+const button=document.getElementById("sendButton");
 
 let history=[];
 
@@ -101,29 +102,25 @@ function speak(text){
 
 async function send(){
  const text=input.value.trim();
- if(!text)return;
+ if(!text || button.disabled)return;
 
  addMessage(text,"me");
  input.value="";
  statusText.textContent="Carlos düşünüyor...";
-
- const button=document.getElementById("sendButton");
  button.disabled=true;
 
  history.push({role:"user",content:text});
 
  try{
+   const conversation=history.map(item=>
+     (item.role==="user"?"Kullanıcı: ":"Carlos: ")+item.content
+   ).join("\n");
+
    const response=await fetch(API_URL,{
      method:"POST",
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({
-       messages:[
-         {
-           role:"system",
-           content:"Sen Carlos adında, Türkçe konuşan, samimi, zeki ve yardımcı bir kişisel sesli asistansın. Her zaman Türkçe cevap ver. Kullanıcıya doğal, anlaşılır ve saygılı şekilde yardımcı ol. Önceki mesajları dikkate al."
-         },
-         ...history
-       ]
+       message:conversation
      })
    });
 
@@ -133,7 +130,7 @@ async function send(){
      throw new Error(data.error || "Sunucu hatası: "+response.status);
    }
 
-   const reply=data.reply;
+   const reply=data.reply || data.response || data.message;
    if(!reply)throw new Error("Carlos cevap üretemedi.");
 
    history.push({role:"assistant",content:reply});
@@ -191,7 +188,7 @@ function clearChat(){
  history=[];
  chat.innerHTML="";
  addMessage("Konuşma temizlendi. Sana nasıl yardımcı olabilirim?","");
- speechSynthesis.cancel();
+ if("speechSynthesis" in window)speechSynthesis.cancel();
  statusText.textContent="Carlos hazır.";
 }
 
