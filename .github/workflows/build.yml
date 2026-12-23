@@ -1,3 +1,4 @@
+
 name: Carlos APK Build
 
 on:
@@ -19,6 +20,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
         with:
@@ -32,6 +34,7 @@ jobs:
       - name: Android projesini hazırla
         run: |
           mkdir -p app/src/main/java/com/huseyin/carlos
+
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -50,19 +53,14 @@ jobs:
           rootProject.name = "Carlos"
           include(":app")
           EOF
+
           cat > build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.7.3' apply false
               id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
           }
           EOF
-          
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.7.3' apply false
-              id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
-          }
-          EOF
+
           cat > app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -71,6 +69,15 @@ jobs:
 
           android {
               namespace 'com.huseyin.carlos'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.huseyin.carlos'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 2
+                  versionName '2.0'
+              }
 
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -80,38 +87,40 @@ jobs:
               kotlinOptions {
                   jvmTarget = '17'
               }
-
-              compileSdk 35
-
-              defaultConfig {
-                  applicationId 'com.huseyin.carlos'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode 1
-                  versionName '1.0'
-              }
           }
           EOF
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
               <uses-permission android:name="android.permission.INTERNET"/>
               <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE"/>
+                  </intent>
+              </queries>
+
               <application
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:label="Carlos"
                   android:usesCleartextTraffic="false">
+
                   <activity
                       android:name=".MainActivity"
                       android:exported="true">
+
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
+
                   </activity>
               </application>
           </manifest>
           EOF
+
           cat > app/src/main/java/com/huseyin/carlos/MainActivity.kt <<'EOF'
           package com.huseyin.carlos
 
@@ -121,10 +130,73 @@ jobs:
           import android.webkit.WebViewClient
           import android.webkit.WebChromeClient
           import android.webkit.PermissionRequest
+          import android.webkit.JavascriptInterface
           import android.Manifest
           import android.content.pm.PackageManager
+          import android.speech.tts.TextToSpeech
+          import java.util.Locale
+
+          class CarlosTTS(private val activity: Activity) :
+              TextToSpeech.OnInitListener {
+
+              private var tts: TextToSpeech? = null
+              private var ready = false
+              private var pendingText: String? = null
+
+              init {
+                  tts = TextToSpeech(activity, this)
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      val result = tts?.setLanguage(Locale("tr", "TR"))
+                      ready = result != TextToSpeech.LANG_MISSING_DATA &&
+                              result != TextToSpeech.LANG_NOT_SUPPORTED
+
+                      if (ready) {
+                          pendingText?.let { speak(it) }
+                          pendingText = null
+                      }
+                  }
+              }
+
+              @JavascriptInterface
+              fun speak(text: String) {
+                  activity.runOnUiThread {
+                      if (!ready) {
+                          pendingText = text
+                          return@runOnUiThread
+                      }
+
+                      tts?.speak(
+                          text,
+                          TextToSpeech.QUEUE_FLUSH,
+                          null,
+                          "carlos_voice"
+                      )
+                  }
+              }
+
+              @JavascriptInterface
+              fun stop() {
+                  activity.runOnUiThread {
+                      tts?.stop()
+                      pendingText = null
+                  }
+              }
+
+              fun close() {
+                  tts?.stop()
+                  tts?.shutdown()
+                  tts = null
+              }
+          }
 
           class MainActivity : Activity() {
+
+              private lateinit var web: WebView
+              private lateinit var carlosVoice: CarlosTTS
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
 
@@ -135,10 +207,17 @@ jobs:
                       )
                   }
 
-                  val web = WebView(this)
+                  carlosVoice = CarlosTTS(this)
+
+                  web = WebView(this)
                   web.settings.javaScriptEnabled = true
                   web.settings.domStorageEnabled = true
+                  web.settings.mediaPlaybackRequiresUserGesture = false
+
+                  web.addJavascriptInterface(carlosVoice, "CarlosTTS")
+
                   web.webViewClient = WebViewClient()
+
                   web.webChromeClient = object : WebChromeClient() {
                       override fun onPermissionRequest(request: PermissionRequest) {
                           runOnUiThread {
@@ -151,8 +230,22 @@ jobs:
                           }
                       }
                   }
+
                   setContentView(web)
-                  web.loadUrl("https://huseyinakca0-oss.github.io/carlos-android/")
+
+                  web.loadUrl(
+                      "https://huseyinakca0-oss.github.io/carlos-android/"
+                  )
+              }
+
+              override fun onDestroy() {
+                  if (::carlosVoice.isInitialized) {
+                      carlosVoice.close()
+                  }
+                  if (::web.isInitialized) {
+                      web.destroy()
+                  }
+                  super.onDestroy()
               }
           }
           EOF
