@@ -127,14 +127,19 @@ function addMessage(text,type){
 function speak(text) {
   if (window.CarlosTTS &&
       typeof window.CarlosTTS.speak === "function") {
-    window.CarlosTTS.speak(String(text));
+    window.CarlosTTS.speak(cleanSpeech(String(text)));
     statusText.textContent = "Carlos konuşuyor...";
   } else {
     statusText.textContent =
       "Android ses bağlantısı bulunamadı.";
   }
 }
-
+function cleanSpeech(text) {
+  return text
+    .replace(/[.,;:!?…"'“”‘’()[\]{}<>\/\\|*_+=~`@#$%^&-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 function stopSpeaking() {
   if (window.CarlosTTS) {
     window.CarlosTTS.stop();
