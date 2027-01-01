@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -75,15 +74,14 @@ footer{color:#587b99;font-size:12px;padding:20px}
 <body>
 
 <header>CARLOS AI</header>
-
 <div class="avatar">🧔🏻‍♂️</div>
 
-<h2>Ben karlos</h2>
+<h2>Ben Karlos</h2>
 <div id="statusText">Hazırım, seni dinliyorum.</div>
 
 <div id="chat">
  <div class="msg bot">
- Merhaba! Ben karlos. Seninle konuşmaya hazırım.
+ Merhaba! Ben Karlos. Seninle konuşmaya hazırım.
  </div>
 </div>
 
@@ -101,22 +99,19 @@ footer{color:#587b99;font-size:12px;padding:20px}
 <footer>CARLOS AI • Türkçe Sesli Asistan</footer>
 
 <script>
+const API_URL="https://carlos-ai.huseyinakca0.workers.dev";
+const PIPER_URL="http://127.0.0.1:8765";
 
-const API_URL =
-"https://carlos-ai.huseyinakca0.workers.dev";
+const input=document.getElementById("input");
+const chat=document.getElementById("chat");
+const statusText=document.getElementById("statusText");
+const sendButton=document.getElementById("sendButton");
 
-const PIPER_URL = "http://127.0.0.1:8765";
-
-const input = document.getElementById("input");
-const chat = document.getElementById("chat");
-const statusText = document.getElementById("statusText");
-const sendButton = document.getElementById("sendButton");
-
-let history = [];
-let recognition = null;
-let listening = false;
-let piperAudio = null;
-let piperUrl = null;
+let history=[];
+let recognition=null;
+let listening=false;
+let piperAudio=null;
+let piperUrl=null;
 
 function addMessage(text,type){
  const div=document.createElement("div");
@@ -126,34 +121,33 @@ function addMessage(text,type){
  chat.scrollTop=chat.scrollHeight;
 }
 
-function cleanSpeech(text) {
+function cleanSpeech(text){
  return String(text)
-  .replace(/[.,;:!?…"'“”‘’()[\]{}<>\/\\|*_+=~`@#$%^&-]/g," ")
-  .replace(/\s+/g," ")
-  .trim();
+ .replace(/\bCarlos\b/gi,"Karlos")
+ .replace(/[.,;:!?…"'“”‘’()[\]{}<>\/\\|*_+=~`@#$%^&-]/g," ")
+ .replace(/\s+/g," ")
+ .trim();
 }
 
-async function speak(text) {
+async function speak(text){
  stopSpeaking();
 
- try {
-  statusText.textContent="Carlos erkek sesiyle konuşuyor...";
+ try{
+  statusText.textContent="Karlos konuşuyor...";
 
   const response=await fetch(PIPER_URL,{
    method:"POST",
    headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({
-    text:cleanSpeech(text)
-   })
+   body:JSON.stringify({text:cleanSpeech(text)})
   });
 
   if(!response.ok){
-   throw new Error("Piper sunucusu hata verdi: "+response.status);
+   throw new Error("Piper hatası: "+response.status);
   }
 
   const audioBlob=await response.blob();
 
-  if(audioBlob.size===0){
+  if(!audioBlob.size){
    throw new Error("Ses dosyası boş.");
   }
 
@@ -172,18 +166,17 @@ async function speak(text) {
 
   await piperAudio.play();
 
- } catch(error) {
+ }catch(error){
   statusText.textContent="Piper bağlantı hatası: "+error.message;
  }
 }
 
-function stopSpeaking() {
+function stopSpeaking(){
  if(piperAudio){
   piperAudio.pause();
   piperAudio.removeAttribute("src");
   piperAudio=null;
  }
-
  if(piperUrl){
   URL.revokeObjectURL(piperUrl);
   piperUrl=null;
@@ -191,38 +184,26 @@ function stopSpeaking() {
 }
 
 async function sendMessage(){
-
  const text=input.value.trim();
-
- if(!text || sendButton.disabled)return;
+ if(!text||sendButton.disabled)return;
 
  stopSpeaking();
-
  addMessage(text,"me");
  input.value="";
-
- statusText.textContent="Carlos düşünüyor...";
+ statusText.textContent="Karlos düşünüyor...";
  sendButton.disabled=true;
 
- history.push({
-  role:"user",
-  content:text
- });
+ history.push({role:"user",content:text});
 
  try{
-
   const conversation=history.map(item=>
-   (item.role==="user"?"Kullanıcı: ":"Carlos: ")+item.content
+   (item.role==="user"?"Kullanıcı: ":"Karlos: ")+item.content
   ).join("\n");
 
   const response=await fetch(API_URL,{
    method:"POST",
-   headers:{
-    "Content-Type":"application/json"
-   },
-   body:JSON.stringify({
-    message:conversation
-   })
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:conversation})
   });
 
   if(!response.ok){
@@ -230,36 +211,25 @@ async function sendMessage(){
   }
 
   const data=await response.json();
-  const reply=data.reply || data.response || data.message;
+  const reply=data.reply||data.response||data.message;
 
-  if(!reply){
-   throw new Error("Carlos cevap üretemedi.");
-  }
+  if(!reply)throw new Error("Cevap alınamadı.");
 
-  history.push({
-   role:"assistant",
-   content:reply
-  });
-
+  history.push({role:"assistant",content:reply});
   addMessage(reply,"bot");
   await speak(reply);
 
  }catch(error){
-
   addMessage("Bağlantı hatası: "+error.message,"bot");
   statusText.textContent="Bağlantı kontrol edilmeli.";
-
  }finally{
   sendButton.disabled=false;
  }
-
 }
 
 function startListening(){
-
  const SpeechRecognition=
- window.SpeechRecognition ||
- window.webkitSpeechRecognition;
+ window.SpeechRecognition||window.webkitSpeechRecognition;
 
  if(!SpeechRecognition){
   statusText.textContent="Ses tanıma desteklenmiyor.";
@@ -285,8 +255,7 @@ function startListening(){
  };
 
  recognition.onresult=(event)=>{
-  const result=event.results[0][0].transcript;
-  input.value=result;
+  input.value=event.results[0][0].transcript;
   sendMessage();
  };
 
@@ -300,15 +269,11 @@ function startListening(){
  };
 
  recognition.start();
-
 }
 
-input.addEventListener("keydown",function(event){
- if(event.key==="Enter"){
-  sendMessage();
- }
+input.addEventListener("keydown",event=>{
+ if(event.key==="Enter")sendMessage();
 });
-
 </script>
 </body>
 </html>
